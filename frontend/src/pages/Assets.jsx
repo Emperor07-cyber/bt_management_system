@@ -140,9 +140,9 @@ function Assets() {
       console.error("Failed to load assets:", err);
       setError(
         err.userMessage ||
-          (err.response?.status === 403
-            ? "You do not have permission to view assets."
-            : "Failed to load assets.")
+        (err.response?.status === 403
+          ? "You do not have permission to view assets."
+          : "Failed to load assets.")
       );
     } finally {
       setLoading(false);
@@ -217,7 +217,10 @@ function Assets() {
     setFormData({
       name: asset.name || "",
       description: asset.description || "",
-      category: asset.category || "",
+      category:
+        typeof asset.category === "object"
+          ? asset.category?.id || ""
+          : asset.category || "",
       manufacturer: asset.manufacturer || "",
       model_number: asset.model_number || "",
       serial_number: asset.serial_number || "",
@@ -265,13 +268,25 @@ function Assets() {
 
       const payload = {
         ...formData,
+
+        category: formData.category || null,
+
+        purchase_date: formData.purchase_date || null,
+        warranty_start: formData.warranty_start || null,
+        warranty_end: formData.warranty_end || null,
+
         purchase_cost: formData.purchase_cost
           ? Number(formData.purchase_cost)
           : null,
-        supplier: formData.supplier ? Number(formData.supplier) : null,
-        location: formData.location ? Number(formData.location) : null,
-      };
 
+        supplier: formData.supplier
+          ? Number(formData.supplier)
+          : null,
+
+        location: formData.location
+          ? Number(formData.location)
+          : null,
+      };
 
       if (editingAsset) {
         await api.patch(`/assets/${editingAsset.id}/`, payload);
@@ -285,9 +300,9 @@ function Assets() {
       console.error("Failed to save asset:", err);
       setError(
         err.userMessage ||
-          (err.response?.data
-            ? JSON.stringify(err.response.data)
-            : "Failed to save asset.")
+        (err.response?.data
+          ? JSON.stringify(err.response.data)
+          : "Failed to save asset.")
       );
     } finally {
       setSaving(false);
@@ -314,9 +329,9 @@ function Assets() {
       console.error("Failed to delete asset:", err);
       setError(
         err.userMessage ||
-          (err.response?.status === 403
-            ? "Access denied. You do not have permission to delete assets."
-            : "Failed to delete asset.")
+        (err.response?.status === 403
+          ? "Access denied. You do not have permission to delete assets."
+          : "Failed to delete asset.")
       );
     }
   };
@@ -350,8 +365,8 @@ function Assets() {
       console.error("Asset import failed:", err);
       setError(
         err.userMessage ||
-          err.response?.data?.detail ||
-          "Asset import failed."
+        err.response?.data?.detail ||
+        "Asset import failed."
       );
     } finally {
       setImporting(false);
@@ -380,8 +395,8 @@ function Assets() {
       console.error("Asset import confirmation failed:", err);
       setError(
         err.userMessage ||
-          err.response?.data?.detail ||
-          "Asset import confirmation failed."
+        err.response?.data?.detail ||
+        "Asset import confirmation failed."
       );
     } finally {
       setImporting(false);
@@ -441,7 +456,7 @@ function Assets() {
 
   const statusLabel = {
     AVAILABLE: "Available",
-    ASSIGNED: "Assigned",
+    // ASSIGNED: "Assigned",
     MAINTENANCE: "Maintenance",
     RETIRED: "Retired",
   };
@@ -619,7 +634,7 @@ function Assets() {
                   <th>Asset Code</th>
                   <th>Name</th>
                   <th>Category</th>
-                                    <th>Location</th>
+                  <th>Location</th>
                   <th>Supplier</th>
                   <th>Status</th>
                   <th>Actions</th>
@@ -732,11 +747,11 @@ function Assets() {
                       {lookupsLoading
                         ? "Loading categories..."
                         : categories.length
-                        ? "Select category"
-                        : "Add a category first"}
+                          ? "Select category"
+                          : "Add a category first"}
                     </option>
                     {categories.map((category) => (
-                      <option key={category.id} value={category.name}>
+                      <option key={category.id} value={category.id}>
                         {category.name}
                       </option>
                     ))}
@@ -1006,11 +1021,11 @@ function Assets() {
               } finally { setAssignmentSaving(false); }
             }}>
               <div className="form-grid">
-                <div className="asset-form-group"><label>Asset *</label><select required value={assignmentForm.asset} onChange={(e) => setAssignmentForm(p => ({...p, asset:e.target.value}))}><option value="">Select asset</option>{assets.filter(a => a.status === "AVAILABLE").map(a => <option key={a.id} value={a.id}>{a.asset_code} — {a.name}</option>)}</select></div>
-                <div className="asset-form-group"><label>Employee *</label><select required value={assignmentForm.employee} onChange={(e) => setAssignmentForm(p => ({...p, employee:e.target.value}))}><option value="">Select employee</option>{employees.filter(e => String(e.status || "").toUpperCase() === "ACTIVE").map(e => <option key={e.id} value={e.id}>{employeeName(e)}</option>)}</select></div>
-                <div className="asset-form-group"><label>Assignment Date *</label><input type="date" required value={assignmentForm.assignment_date} onChange={(e) => setAssignmentForm(p => ({...p, assignment_date:e.target.value}))} /></div>
-                <div className="asset-form-group"><label>Expected Return Date</label><input type="date" value={assignmentForm.expected_return_date} onChange={(e) => setAssignmentForm(p => ({...p, expected_return_date:e.target.value}))} /></div>
-                <div className="asset-form-group full-width"><label>Notes</label><textarea rows="3" value={assignmentForm.notes} onChange={(e) => setAssignmentForm(p => ({...p, notes:e.target.value}))} placeholder="Assignment notes" /></div>
+                <div className="asset-form-group"><label>Asset *</label><select required value={assignmentForm.asset} onChange={(e) => setAssignmentForm(p => ({ ...p, asset: e.target.value }))}><option value="">Select asset</option>{assets.filter(a => a.status === "AVAILABLE").map(a => <option key={a.id} value={a.id}>{a.asset_code} — {a.name}</option>)}</select></div>
+                <div className="asset-form-group"><label>Employee *</label><select required value={assignmentForm.employee} onChange={(e) => setAssignmentForm(p => ({ ...p, employee: e.target.value }))}><option value="">Select employee</option>{employees.filter(e => String(e.status || "").toUpperCase() === "ACTIVE").map(e => <option key={e.id} value={e.id}>{employeeName(e)}</option>)}</select></div>
+                <div className="asset-form-group"><label>Assignment Date *</label><input type="date" required value={assignmentForm.assignment_date} onChange={(e) => setAssignmentForm(p => ({ ...p, assignment_date: e.target.value }))} /></div>
+                <div className="asset-form-group"><label>Expected Return Date</label><input type="date" value={assignmentForm.expected_return_date} onChange={(e) => setAssignmentForm(p => ({ ...p, expected_return_date: e.target.value }))} /></div>
+                <div className="asset-form-group full-width"><label>Notes</label><textarea rows="3" value={assignmentForm.notes} onChange={(e) => setAssignmentForm(p => ({ ...p, notes: e.target.value }))} placeholder="Assignment notes" /></div>
               </div>
               <div className="modal-actions"><button type="button" className="cancel-button" onClick={() => setShowAssignmentModal(false)} disabled={assignmentSaving}>Cancel</button><button type="submit" className="save-button" disabled={assignmentSaving}>{assignmentSaving ? "Assigning..." : "Assign Asset"}</button></div>
             </form>

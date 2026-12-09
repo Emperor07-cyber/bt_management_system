@@ -50,6 +50,16 @@ const emptyUnitForm = {
   specifications: "",
 };
 
+const UNIT_OPTIONS = [
+  { value: "PIECE", label: "Piece" },
+  { value: "BOX", label: "Box" },
+  { value: "PACK", label: "Pack" },
+  { value: "SET", label: "Set" },
+  { value: "LITRE", label: "Litre" },
+  { value: "KG", label: "Kilogram" },
+  { value: "METER", label: "Meter" },
+];
+
 function Inventory() {
   const [activeTab, setActiveTab] = useState("items");
 
@@ -121,7 +131,11 @@ function Inventory() {
   const [openingStockFile, setOpeningStockFile] = useState(null);
   const [openingImporting, setOpeningImporting] = useState(false);
   const [openingImportResult, setOpeningImportResult] = useState(null);
-
+  const [showCategoryModal, setShowCategoryModal] = useState(false);
+  const [categoryForm, setCategoryForm] = useState({
+    name: "",
+  });
+  const [categorySaving, setCategorySaving] = useState(false);
   const [openingForm, setOpeningForm] = useState({
     item: "",
     quantity: "",
@@ -505,14 +519,29 @@ function Inventory() {
   }
 
   function getErrorMessage(err, fallback) {
-    return (
-      err?.response?.data?.detail ||
-      err?.response?.data?.message ||
-      err?.userMessage ||
-      fallback
-    );
-  }
+    const data = err?.response?.data;
 
+    if (typeof data === "string") {
+      return data;
+    }
+
+    if (data?.detail) return data.detail;
+    if (data?.message) return data.message;
+
+    if (data && typeof data === "object") {
+      return Object.entries(data)
+        .map(([field, messages]) => {
+          const message = Array.isArray(messages)
+            ? messages.join(", ")
+            : String(messages);
+
+          return `${field}: ${message}`;
+        })
+        .join(" | ");
+    }
+
+    return err?.userMessage || fallback;
+  }
   function getCategoryName(categoryId) {
     if (!categoryId) return "—";
 
@@ -605,7 +634,7 @@ function Inventory() {
       const matchesStockStatus =
         !stockStatusFilter ||
         getStockLabel(item).toLowerCase() ===
-          stockStatusFilter.toLowerCase();
+        stockStatusFilter.toLowerCase();
 
       return (
         matchesSearch &&
@@ -751,7 +780,39 @@ function Inventory() {
       setSaving(false);
     }
   }
+  async function saveCategory(event) {
+    event.preventDefault();
 
+    const categoryName = categoryForm.name.trim();
+
+    if (!categoryName) {
+      setError("Category name is required.");
+      return;
+    }
+
+    setCategorySaving(true);
+    setError("");
+
+    try {
+      await api.post("/inventory/categories/", {
+        name: categoryName,
+      });
+
+      // Reload categories so the new category appears immediately.
+      const response = await api.get("/inventory/categories/");
+      setCategories(normalizeResults(response.data));
+
+      setCategoryForm({ name: "" });
+      setShowCategoryModal(false);
+    } catch (err) {
+      console.error("Failed to create category:", err);
+      setError(
+        getErrorMessage(err, "Failed to create inventory category.")
+      );
+    } finally {
+      setCategorySaving(false);
+    }
+  }
   async function deleteItem(item) {
     const confirmed = window.confirm(
       `Delete "${item.name}" (${item.item_code})?\n\nThis action cannot be undone.`
@@ -1101,7 +1162,7 @@ function Inventory() {
     stocktakeLines.forEach((line) => {
       values[line.id] =
         line.counted_quantity === null ||
-        line.counted_quantity === undefined
+          line.counted_quantity === undefined
           ? ""
           : line.counted_quantity;
     });
@@ -2225,6 +2286,17 @@ function Inventory() {
               <strong>Inventory Categories</strong>
               <span>{categories.length} categories</span>
             </div>
+
+            <button
+              className="btn btn-primary"
+              onClick={() => {
+                setCategoryForm({ name: "" });
+                setShowCategoryModal(true);
+              }}
+            >
+              <Plus size={17} />
+              Add Category
+            </button>
           </div>
 
           {categories.length === 0 ? (
@@ -2877,9 +2949,8 @@ function Inventory() {
 
                 {openingImportResult && (
                   <div
-                    className={`import-result ${
-                      openingImportResult.success ? "success" : "failed"
-                    }`}
+                    className={`import-result ${openingImportResult.success ? "success" : "failed"
+                      }`}
                   >
                     {openingImportResult.success
                       ? "Opening stock import completed successfully."
@@ -3033,9 +3104,8 @@ function Inventory() {
 
                     return (
                       <label
-                        className={`stocktake-item-row ${
-                          selected ? "selected" : ""
-                        }`}
+                        className={`stocktake-item-row ${selected ? "selected" : ""
+                          }`}
                         key={item.id}
                       >
                         <input
@@ -3169,7 +3239,7 @@ function Inventory() {
                         <td>{line.system_quantity ?? 0}</td>
                         <td>
                           {line.counted_quantity === null ||
-                          line.counted_quantity === undefined ? (
+                            line.counted_quantity === undefined ? (
                             <span className="muted-text">Not counted</span>
                           ) : (
                             line.counted_quantity
@@ -3180,13 +3250,12 @@ function Inventory() {
                             "—"
                           ) : (
                             <span
-                              className={`variance ${
-                                variance > 0
-                                  ? "positive"
-                                  : variance < 0
-                                    ? "negative"
-                                    : "zero"
-                              }`}
+                              className={`variance ${variance > 0
+                                ? "positive"
+                                : variance < 0
+                                  ? "negative"
+                                  : "zero"
+                                }`}
                             >
                               {variance > 0 ? "+" : ""}
                               {variance}
@@ -3471,17 +3540,23 @@ function Inventory() {
                 <div className="form-group">
                   <label>Unit</label>
 
-                  <input
-                    type="text"
-                    value={itemForm.unit}
+                  <select
+                    value={itemForm.unit || ""}
                     onChange={(event) =>
                       setItemForm({
                         ...itemForm,
                         unit: event.target.value,
                       })
                     }
-                    placeholder="e.g. Piece"
-                  />
+                  >
+                    <option value="">Select Unit</option>
+
+                    {UNIT_OPTIONS.map((unit) => (
+                      <option key={unit.value} value={unit.value}>
+                        {unit.label}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 <div className="form-group">
@@ -3893,7 +3968,77 @@ function Inventory() {
           </div>
         </div>
       )}
+      {showCategoryModal && (
+        <div className="modal-overlay">
+          <div className="modal inventory-modal">
+            <div className="modal-header">
+              <div>
+                <h2>Add Inventory Category</h2>
+                <p>Create a new category for your inventory items.</p>
+              </div>
 
+              <button
+                className="icon-btn"
+                onClick={() => setShowCategoryModal(false)}
+                disabled={categorySaving}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={saveCategory}>
+              <div className="form-grid">
+                <div className="form-group full-width">
+                  <label>Category Name *</label>
+
+                  <input
+                    type="text"
+                    value={categoryForm.name}
+                    onChange={(event) =>
+                      setCategoryForm({
+                        ...categoryForm,
+                        name: event.target.value,
+                      })
+                    }
+                    placeholder="e.g. Computer Accessories"
+                    required
+                    autoFocus
+                  />
+                </div>
+              </div>
+
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setShowCategoryModal(false)}
+                  disabled={categorySaving}
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={categorySaving}
+                >
+                  {categorySaving ? (
+                    <>
+                      <RefreshCw size={17} className="spin" />
+                      Saving...
+                    </>
+                  ) : (
+                    <>
+                      <Plus size={17} />
+                      Create Category
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
       {showImportModal && (
         <div className="modal-overlay">
           <div className="modal import-modal">
@@ -3961,11 +4106,10 @@ function Inventory() {
 
                 {importResult && (
                   <div
-                    className={`import-result ${
-                      importResult.success
-                        ? "success"
-                        : "failed"
-                    }`}
+                    className={`import-result ${importResult.success
+                      ? "success"
+                      : "failed"
+                      }`}
                   >
                     {importResult.success
                       ? "Import request completed successfully."

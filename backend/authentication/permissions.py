@@ -66,27 +66,60 @@ class RoleBasedPermission(BasePermission):
             role__name__in=["Admin", "Finance Staff"],
         ).exists()
 
-    def has_permission(self, request, view):
-        user = request.user
+    # def has_permission(self, request, view):
+    #     user = request.user
 
-        if not user or not user.is_authenticated:
-            return False
+    #     if not user or not user.is_authenticated:
+    #         return False
 
-        if getattr(user, "status", None) != "ACTIVE":
-            return False
+    #     if getattr(user, "status", None) != "ACTIVE":
+    #         return False
 
-        module = self.get_module(request)
+    #     module = self.get_module(request)
 
-        if not module:
-            return False
+    #     if not module:
+    #         return False
 
-        action = self.ACTION_MAP.get(request.method)
+    #     action = self.ACTION_MAP.get(request.method)
 
-        if not action:
-            return False
+    #     if not action:
+    #         return False
 
-        return self.user_has_module_permission(user, module, action)
+    #     return self.user_has_module_permission(user, module, action)
+def has_permission(self, request, view):
+    user = request.user
 
+    if not user or not user.is_authenticated:
+        return False
+
+    if getattr(user, "status", None) != "ACTIVE":
+        return False
+
+    # Superuser has unrestricted access
+    if user.is_superuser:
+        return True
+
+    # Custom Admin role has unrestricted access
+    if user.user_roles.filter(
+        role__name__iexact="Admin"
+    ).exists():
+        return True
+
+    module = self.get_module(request)
+
+    if not module:
+        return False
+
+    action = self.ACTION_MAP.get(request.method)
+
+    if not action:
+        return False
+
+    return self.user_has_module_permission(
+        user, module, action
+    )
+
+    # End test
     def get_module(self, request):
         path = request.path.lower()
 

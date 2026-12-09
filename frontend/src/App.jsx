@@ -61,18 +61,47 @@ function App() {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notificationsLoading, setNotificationsLoading] = useState(false);
 
-  const loadDashboardData = async () => {
-    try {
-      setDashboardLoading(true);
+  // const loadDashboardData = async () => {
+  //   try {
+  //     setDashboardLoading(true);
 
-      const response = await api.get("/reports/dashboard/");
-      setDashboardData(response.data);
-    } catch (error) {
-      console.error("Failed to load dashboard data:", error);
-    } finally {
-      setDashboardLoading(false);
-    }
-  };
+  //     const response = await api.get("/reports/dashboard/");
+  //     setDashboardData(response.data);
+  //   } catch (error) {
+  //     console.error("Failed to load dashboard data:", error);
+  //   } finally {
+  //     setDashboardLoading(false);
+  //   }
+  // };
+  const loadDashboardData = async () => {
+  try {
+    setDashboardLoading(true);
+
+    const response = await api.get("/reports/dashboard/");
+
+    const data =
+      response?.data && typeof response.data === "object"
+        ? response.data
+        : {};
+
+    setDashboardData({
+      ...data,
+      assets: data.assets ?? {},
+      inventory: data.inventory ?? {},
+      fleet: data.fleet ?? {},
+      procurement: data.procurement ?? {},
+      finance: data.finance ?? {},
+      recent_activity: Array.isArray(data.recent_activity)
+        ? data.recent_activity
+        : [],
+    });
+  } catch (error) {
+    console.error("Failed to load dashboard data:", error);
+  } finally {
+    setDashboardLoading(false);
+  }
+};
+  
   const loadNotifications = async () => {
   try {
     setNotificationsLoading(true);
